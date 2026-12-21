@@ -1,0 +1,122 @@
+name: Build IPA Executables
+
+on:
+  push:
+    branches: [ "main", "master" ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            artifact_name: IPA-Converter-macOS
+            artifact_path: dist/IPA-Converter-macOS.zip
+          - os: windows-latest
+            artifact_name: IPA-Converter-Windows
+            artifact_path: dist/IPA-Converter-Windows.exe
+          - os: ubuntu-latest
+            artifact_name: IPA-Converter-Linux
+            artifact_path: dist/IPA-Converter-Linux.tar.gz
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Linux Tk dependency
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk
+
+      - name: Install build tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller pillow
+
+      # --- macOS Build ---
+      - name: Build macOS .app bundle
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p icon.iconset
+          for s in 16 32 128 256 512; do
+            sips -z $s $s icon.png --out icon.iconset/icon_${s}x${s}.png
+            s2=$((s * 2))
+            sips -z $s2 $s2 icon.png --out icon.iconset/icon_${s}x${s}@2x.png
+          done
+          iconutil -c icns icon.iconset -o icon.icns
+
+          pyinstaller --windowed --name "IPA Converter" \
+            --icon=icon.icns \
+            --add-data "icon.png:." \
+            ipa_converter_app.py
+
+          ditto -c -k --sequesterRsrc --keepParent "dist/IPA Converter.app" "dist/IPA-Converter-macOS.zip"
+
+      # --- Windows Build ---
+      - name: Build Windows .exe
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -c "from PIL import Image; Image.open('icon.png').save('icon.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+
+          pyinstaller --onefile --windowed --name "IPA-Converter-Windows" `
+            --icon=icon.ico `
+            --add-data "icon.ico;." `
+            --add-data "icon.png;." `
+            ipa_converter_app.py
+
+      # --- Linux Build ---
+      - name: Build Linux binary
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          pyinstaller --onefile --windowed --name "ipa-Converter" \
+            --add-data "icon.png:." \
+            ipa_converter_app.py
+
+          tar -czf dist/IPA-Converter-Linux.tar.gz -C dist ipa-Converter
+
+      # --- Upload Artifact ---
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.artifact_path }}
+          if-no-files-found: error
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            artifacts/IPA-Converter-macOS/IPA-Converter-macOS.zip \
+            artifacts/IPA-Converter-Windows/IPA-Converter-Windows.exe \
+            artifacts/IPA-Converter-Linux/IPA-Converter-Linux.tar.gz \
+            --title "IPA Dönüşümü ${GITHUB_REF_NAME}" \
+            --generate-notes
