@@ -63,7 +63,7 @@ jobs:
           pyinstaller --windowed --name "IPA Converter" \
             --icon=icon.icns \
             --add-data "icon.png:." \
-            ipa_converter_app.py
+            ipa-converter.py
 
           ditto -c -k --sequesterRsrc --keepParent "dist/IPA Converter.app" "dist/IPA-Converter-macOS.zip"
 
@@ -78,7 +78,7 @@ jobs:
             --icon=icon.ico `
             --add-data "icon.ico;." `
             --add-data "icon.png;." `
-            ipa_converter_app.py
+            ipa-converter.py
 
       # --- Linux Build ---
       - name: Build Linux binary
@@ -87,7 +87,7 @@ jobs:
         run: |
           pyinstaller --onefile --windowed --name "ipa-Converter" \
             --add-data "icon.png:." \
-            ipa_converter_app.py
+            ipa-converter.py
 
           tar -czf dist/IPA-Converter-Linux.tar.gz -C dist ipa-Converter
 
