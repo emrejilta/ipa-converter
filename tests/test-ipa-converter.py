@@ -1,4 +1,4 @@
-from ipa-converter import IpaConverterEngine
+from ipa_converter import IpaConverterEngine
 
 
 def test_kosovan_turkish_no_chain_bug():
