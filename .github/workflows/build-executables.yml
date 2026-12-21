@@ -115,8 +115,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
             artifacts/IPA-Converter-macOS/IPA-Converter-macOS.zip \
             artifacts/IPA-Converter-Windows/IPA-Converter-Windows.exe \
             artifacts/IPA-Converter-Linux/IPA-Converter-Linux.tar.gz \
-            --title "IPA Dönüşümü ${GITHUB_REF_NAME}" \
+            --title "IPA Converter ${GITHUB_REF_NAME}" \
             --generate-notes
